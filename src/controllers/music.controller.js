@@ -1,35 +1,37 @@
 const musicModel= require("../models/music.model");
+const User = require("../models/user.model");
 // only artist user can create a music using this logic
 /*any req comiung to createMusic: we check token whether it contains id and role= "
 artist" . 
 */
 // create storageservice.js for uploading music file to imagekit
 
+const albumModel= require("../models/album.model");
 const {uploadFile}= require("../services/storage.service");
 const jwt = require("jsonwebtoken");
 
 
 async function createMusic(req, res){
 
-const token= req.cookies.token;
-if(!token){
-    return res.status(401).json({message: "Unauthorized"});
-}
-// if we get token from req
-let decoded;
-try{
-    decoded= jwt.verify(token, process.env.JWT_SECRET);
-    if(decoded.role !== "artist"){
-        return res.status(403).json({message: "You don't have access to create music"});
-    }
+// const token= req.cookies.token;
+// if(!token){
+//     return res.status(401).json({message: "Unauthorized"});
+// }
+// // if we get token from req
+// let decoded;
+// try{
+//     decoded= jwt.verify(token, process.env.JWT_SECRET);
+//     if(decoded.role !== "artist"){
+//         return res.status(403).json({message: "You don't have access to create music"});
+//     }
 
-    // if token is correct then store the details in variable decoded
+//     // if token is correct then store the details in variable decoded
 
-}
-catch(err){
-    return res.status(401).json({message: "Unauthorized"});
-    // if wrong token sent
-}
+// }
+// catch(err){
+//     return res.status(401).json({message: "Unauthorized"});
+//     // if wrong token sent
+// }
     // this part says that if token is correct then it will send the details / data of user and if wrong then it will send error
 
     const {title}= req.body;
@@ -39,7 +41,7 @@ catch(err){
     const music= await musicModel.create({
         uri: result.url,
         title,
-        artist: decoded.id,
+        artist: req.user.id,
     })
     res.status(201).json({message: "Music created successfully", music:
         {
@@ -52,7 +54,70 @@ catch(err){
 
 }
 
-module.exports= {createMusic};
+async function createAlbum(req, res){
+    // const token= req.cookies.token;
+    // if(!token){
+    //     return res.status(401).json({message: "unauthorised"});
+    // }
+    // // let decoded;
+    // try{
+    //     const decoded= jwt.verify(token, process.env.JWT_SECRET);
+    //     if(decoded.role !== "artist"){
+    //         return res.status(403).json({message: "You don't have access to create album"});
+    //     }
+    //     
+    const {title, musics} = req.body;
+        const album= await albumModel.create({
+            title,
+            musics: musics,
+            artist: req.user.id
+        });
+        res.status(201).json({message: "Album created successfully", album:{
+            id: album._id,
+            title: album.title,
+            musics: album.musics,
+            artist: album.artist,
+        }
+
+        });
+
+    
+    
+}
+// both createMusic and createAlbum has repetitive code to check token and verify role. Hence middleware can be created for this and we can use that middleware in both routes to avoid code repetition. This is called authentication and authorization middleware.
+
+async function getAllMusics(req, res){
+    const musics= await musicModel.find()
+    .skip(1)//skip 1 song then give next 2 songs
+    .limit(2)
+    .populate("artist")
+    res.status(200).json({
+        message:"music fetched successfully", musics: musics,
+    });
+}
+// writing populate("artist") will replace the artist id with the actual artist details in the response. It is used to get the details of the artist who uploaded the music.find() will give all music on server which can disrupt the server AS VERY LARGE DATA.Hence use 'limit
+
+async function getAllAlbums(req, res){
+    const albums= await albumModel.find().select("title artist").populate("artist", 'username email');
+    // populate("musics");
+    // select statement will show monly artist , title to avoid slow loading of page if all music are shown
+
+    res.status(200).json({
+        message: "Albums fetched successfully",
+        albums: albums,
+    })
+}
+
+async function getAlbumById(req, res){
+    const albumId= req.params.albumId;
+    const album= await albumModel.findById(albumId).populate("artist", "username email").populate("musics");
+   return res.status(200).json({
+        message: "Album fetched successfully",
+        album: album,
+    })
+}
+
+module.exports= {createMusic, createAlbum, getAllMusics, getAllAlbums, getAlbumById};
 
 
 /*

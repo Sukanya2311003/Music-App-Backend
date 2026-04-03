@@ -1,16 +1,33 @@
 const express= require("express");
 const musicController= require('../controllers/music.controller');
+const authMiddleware= require("../middlewares/auth.middleware");
 const multer= require('multer');
+
+
 // multer is a middleware to handle multipart/form-data which is used for uploading files. It makes the uploaded file available in req.file or req.files depending on whether it's a single file or multiple files.
 const upload= multer({
     storage: multer.memoryStorage()
 
 })
 const router= express.Router();
-router.post("/upload",upload.single("music"), musicController.createMusic);
+// router.post("/upload",upload.single("music"), musicController.createMusic);
+router.post("/upload",authMiddleware.authArtist,upload.single("music"), musicController.createMusic);
+// router.post("/album", musicController.createAlbum);
+router.post("/album",authMiddleware.authArtist, musicController.createAlbum);
 
+router.get("/",authMiddleware.authUser, musicController.getAllMusics);
 
+router.get("/albums", authMiddleware.authUser, musicController.getAllAlbums);
 
+router.get("/albums/:albumId", authMiddleware.authUser, musicController.getAlbumById);
+
+/* when user hits api": /api/music/upload the server will see that /api/music is handled by music.routes (written in app.js) and then it will check for /upload and then it will run the middleware authMiddleware.authArtist and then it will run the middleware upload.single("music") and then it will run the controller musicController.createMusic. Request ek middleware se doosre pe jaye isliye next() is used
+If we don't use next then req won't go to upload.single after middleware authMiddleware.authArtist and it will be stuck there.
+Middleware can read all data coming in request from the client and can modify it and also send response.
+ Hence in authMiddleware.authArtist we can read token from cookies and verify it and if it is correct then we can add user data in req.user and then in controller we can read req.user to get user data. 
+ Now we can remove the repetitive code of verification in music controller func createMusic and createAlbum.
+
+*/
 module.exports= router;
 /*
 Here’s your code explained in **simple, clear statement form** 👇

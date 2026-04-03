@@ -90,8 +90,11 @@ async function loginUser(req, res){
 // CREATING API SO THAT ONLY ARTIST CAN POST MUSIC AND NORMAL USER CAN'T. so create anotehr music.routes.js i n routes folder
 
 
-
-module.exports= {registerUser, loginUser};
+async  function logoutUser(req, res){
+    res.clearCookie("token");
+    res.status(200).json({message: "User logged out successfully"});
+}
+module.exports= {registerUser, loginUser, logoutUser};
 /*
 we have to check if user with same username/password exists or not
 Eg 
